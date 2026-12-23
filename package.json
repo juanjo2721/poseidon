@@ -1,0 +1,12 @@
+{
+  "name": "poseidon",
+  "version": "0.1.0",
+  "description": "Checks a race event page before it is published.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/",
+    "start": "python -m http.server 8000"
+  },
+  "license": "MIT"
+}

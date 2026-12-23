@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 360">
+  <rect width="600" height="360" fill="#eef5f0"/>
+  <ellipse cx="300" cy="180" rx="170" ry="100" fill="#9fd3e6"/>
+  <path d="M90 300C90 120 200 50 300 50s230 70 230 160-80 110-230 110S90 330 90 300z" fill="none" stroke="#e4572e" stroke-width="6" stroke-dasharray="14 8"/>
+  <circle cx="90" cy="300" r="12" fill="#0b4f6c"/>
+  <text x="110" y="335" font-family="system-ui, sans-serif" font-size="22" fill="#0b4f6c">Start / Finish</text>
+</svg>

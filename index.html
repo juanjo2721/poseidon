@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Poseidon · Event page checker</title>
+  <meta name="description" content="Checks a race event page before it is published: dates, distances, prices, images and links.">
+  <link rel="icon" href="images/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <div class="brand">
+        <img src="images/favicon.svg" alt="" width="36" height="36">
+        <div>
+          <p class="brand-name">Poseidon</p>
+          <p class="brand-tagline">Event page checker · part of the Cronos suite</p>
+        </div>
+      </div>
+      <button type="button" class="button button-ghost" id="load-sample">Try the sample event</button>
+    </div>
+  </header>
+
+  <main id="main" class="wrap">
+    <section class="intro">
+      <h1>Check an event page before it goes live</h1>
+      <p>Enter the correct event details, add the page content, and Poseidon lists every
+        problem it finds: wrong dates, missing distances, prices that don’t match, broken
+        images and unclear links.</p>
+    </section>
+
+    <form id="check-form" novalidate>
+      <!-- Step 1 -->
+      <section class="card" aria-labelledby="step-brief">
+        <header class="card-header">
+          <span class="step" aria-hidden="true">1</span>
+          <div>
+            <h2 id="step-brief">Event brief</h2>
+            <p class="hint">The correct details. Poseidon compares the page against them.</p>
+          </div>
+          <div class="card-actions">
+            <button type="button" class="button button-small button-ghost" id="save-brief">Save brief</button>
+            <label class="button button-small button-ghost" for="brief-file">Load brief</label>
+            <input type="file" id="brief-file" accept=".json,application/json" class="visually-hidden">
+          </div>
+        </header>
+
+        <div class="grid">
+          <label class="field field-wide">
+            <span>Event name <abbr title="required">*</abbr></span>
+            <input name="name" required autocomplete="off" placeholder="Media Maratón Ciudad de Asunción 2027">
+          </label>
+          <label class="field">
+            <span>Event date <abbr title="required">*</abbr></span>
+            <input name="date" type="date" required>
+          </label>
+          <label class="field">
+            <span>Start time <abbr title="required">*</abbr></span>
+            <input name="startTime" type="time" required>
+          </label>
+          <label class="field">
+            <span>End time</span>
+            <input name="endTime" type="time">
+          </label>
+          <label class="field field-wide">
+            <span>Venue <abbr title="required">*</abbr></span>
+            <input name="venue" required autocomplete="off" placeholder="Costanera de Asunción">
+          </label>
+          <label class="field">
+            <span>Registration closes</span>
+            <input name="registrationClose" type="date">
+          </label>
+          <label class="field">
+            <span>Kit pickup</span>
+            <input name="kitPickup" type="date">
+          </label>
+          <label class="field field-wide">
+            <span>Contact <small>(email, phone or handle that must appear)</small></span>
+            <input name="contact" autocomplete="off" placeholder="info@club.com.py">
+          </label>
+        </div>
+
+        <fieldset class="distances">
+          <legend>Distances <abbr title="required">*</abbr></legend>
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Name on the page</th>
+                <th scope="col">Km</th>
+                <th scope="col">Price (Gs.)</th>
+                <th scope="col">Start time</th>
+                <th scope="col"><span class="visually-hidden">Remove</span></th>
+              </tr>
+            </thead>
+            <tbody id="distance-rows"></tbody>
+          </table>
+          <button type="button" class="button button-small button-ghost" id="add-distance">+ Add distance</button>
+        </fieldset>
+      </section>
+
+      <!-- Step 2 -->
+      <section class="card" aria-labelledby="step-page">
+        <header class="card-header">
+          <span class="step" aria-hidden="true">2</span>
+          <div>
+            <h2 id="step-page">Page content</h2>
+            <p class="hint">Use one of the two options.</p>
+          </div>
+        </header>
+
+        <div class="options">
+          <div class="option">
+            <h3>Option A · Upload the saved page</h3>
+            <p class="hint">In the browser, press <kbd>Ctrl</kbd>+<kbd>S</kbd> and choose
+              “Webpage, Complete”. Includes the search engine data.</p>
+            <label class="dropzone" for="page-file">
+              <span>Choose the <code>.html</code> file</span>
+              <input type="file" id="page-file" accept=".html,.htm,text/html" class="visually-hidden">
+            </label>
+          </div>
+          <div class="option">
+            <h3>Option B · Paste the content</h3>
+            <p class="hint">Select from the event title to the organizer contact, copy, and
+              paste here. Links and images are kept.</p>
+            <textarea id="page-paste" rows="6" placeholder="Paste the page content here…"
+              aria-describedby="page-status"></textarea>
+          </div>
+        </div>
+        <p class="capture" id="page-status" role="status">No page content yet.</p>
+      </section>
+
+      <!-- Step 3 -->
+      <section class="card" aria-labelledby="step-tickets">
+        <header class="card-header">
+          <span class="step" aria-hidden="true">3</span>
+          <div>
+            <h2 id="step-tickets">Ticket list <small>(optional)</small></h2>
+            <p class="hint">Open “Comprar e-ticket” on the page, copy the list of tickets and
+              prices, and paste it here. Without it, prices per distance are not checked.</p>
+          </div>
+        </header>
+        <textarea id="tickets" rows="4" placeholder="10 km - 1ra Preventa   Gs. 180.000   AGREGAR"></textarea>
+        <p class="capture" id="tickets-status" role="status"></p>
+      </section>
+
+      <div class="run">
+        <p class="form-error" id="form-error" role="alert"></p>
+        <button type="submit" class="button button-primary" id="run">Run check</button>
+      </div>
+    </form>
+
+    <section id="report" class="report" aria-labelledby="report-title" hidden tabindex="-1">
+      <div class="report-head">
+        <div>
+          <h2 id="report-title">Report</h2>
+          <p class="hint" id="report-meta"></p>
+        </div>
+        <div class="report-actions">
+          <button type="button" class="button button-small button-ghost" id="export-csv">Export CSV</button>
+          <button type="button" class="button button-small button-ghost" id="print">Print / PDF</button>
+        </div>
+      </div>
+
+      <div class="summary">
+        <div class="score" id="score" role="img"></div>
+        <div>
+          <p class="status" id="status"></p>
+          <ul class="counts" id="counts"></ul>
+        </div>
+      </div>
+
+      <fieldset class="filters">
+        <legend class="visually-hidden">Show</legend>
+        <label><input type="checkbox" value="error" checked> Errors</label>
+        <label><input type="checkbox" value="warning" checked> Warnings</label>
+        <label><input type="checkbox" value="info" checked> Notes</label>
+      </fieldset>
+
+      <div id="issues"></div>
+
+      <details class="passed">
+        <summary id="passed-summary">Passed checks</summary>
+        <ul id="passed-list"></ul>
+      </details>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p>Poseidon runs entirely in your browser: nothing you enter or paste is uploaded.
+        The only requests it makes are to load the page’s images, to test them.</p>
+    </div>
+  </footer>
+</body>
+</html>

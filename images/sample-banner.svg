@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 400">
+  <rect width="1200" height="400" fill="#0b4f6c"/>
+  <path d="M0 300c150-40 300-40 450 0s300 40 450 0 225-30 300-10v110H0z" fill="#127a9e"/>
+  <text x="600" y="190" text-anchor="middle" font-family="system-ui, sans-serif" font-size="64" font-weight="700" fill="#fff">Carrera Demo del Lago 2027</text>
+  <text x="600" y="250" text-anchor="middle" font-family="system-ui, sans-serif" font-size="30" fill="#bfe6f4">Sample event · not a real race</text>
+</svg>
