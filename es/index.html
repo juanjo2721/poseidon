@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Poseidon · Verificador de páginas de eventos</title>
+  <meta name="description" content="Revisa la página de una carrera antes de publicarla: fechas, distancias, precios, imágenes y enlaces.">
+  <link rel="alternate" hreflang="en" href="../">
+  <link rel="alternate" hreflang="es" href="./">
+  <link rel="icon" href="../images/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../styles.css">
+  <script type="module" src="../js/app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Ir al contenido</a>
+
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <div class="brand">
+        <img src="../images/favicon.svg" alt="" width="36" height="36">
+        <div>
+          <p class="brand-name">Poseidon</p>
+          <p class="brand-tagline">Verificador de páginas de eventos · parte de Cronos</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <a class="lang-link" href="../" lang="en" hreflang="en">English</a>
+        <button type="button" class="button button-ghost" id="load-sample">Probar el evento de ejemplo</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main" class="wrap">
+    <section class="intro">
+      <h1>Revisá la página de un evento antes de publicarla</h1>
+      <p>Ingresá los datos correctos del evento, agregá el contenido de la página y Poseidon
+        te muestra cada problema que encuentra: fechas incorrectas, distancias que faltan,
+        precios que no coinciden, imágenes rotas y enlaces poco claros.</p>
+    </section>
+
+    <form id="check-form" novalidate>
+      <!-- Step 1 -->
+      <section class="card" aria-labelledby="step-brief">
+        <header class="card-header">
+          <span class="step" aria-hidden="true">1</span>
+          <div>
+            <h2 id="step-brief">Ficha del evento</h2>
+            <p class="hint">Los datos correctos. Poseidon compara la página con ellos.</p>
+          </div>
+          <div class="card-actions">
+            <button type="button" class="button button-small button-ghost" id="save-brief">Guardar ficha</button>
+            <label class="button button-small button-ghost" for="brief-file">Cargar ficha</label>
+            <input type="file" id="brief-file" accept=".json,application/json" class="visually-hidden">
+          </div>
+        </header>
+
+        <div class="grid">
+          <label class="field field-wide">
+            <span>Nombre del evento <abbr title="obligatorio">*</abbr></span>
+            <input name="name" required autocomplete="off" placeholder="Media Maratón Ciudad de Asunción 2027">
+          </label>
+          <label class="field">
+            <span>Fecha del evento <abbr title="obligatorio">*</abbr></span>
+            <input name="date" type="date" required>
+          </label>
+          <label class="field">
+            <span>Hora de inicio <abbr title="obligatorio">*</abbr></span>
+            <input name="startTime" type="time" required>
+          </label>
+          <label class="field">
+            <span>Hora de fin</span>
+            <input name="endTime" type="time">
+          </label>
+          <label class="field field-wide">
+            <span>Lugar <abbr title="obligatorio">*</abbr></span>
+            <input name="venue" required autocomplete="off" placeholder="Costanera de Asunción">
+          </label>
+          <label class="field">
+            <span>Cierre de inscripciones</span>
+            <input name="registrationClose" type="date">
+          </label>
+          <label class="field">
+            <span>Retiro de kits</span>
+            <input name="kitPickup" type="date">
+          </label>
+          <label class="field field-wide">
+            <span>Contacto <small>(email, teléfono o usuario que tiene que aparecer)</small></span>
+            <input name="contact" autocomplete="off" placeholder="info@club.com.py">
+          </label>
+        </div>
+
+        <fieldset class="distances">
+          <legend>Distancias <abbr title="obligatorio">*</abbr></legend>
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Nombre en la página</th>
+                <th scope="col">Km</th>
+                <th scope="col">Precio (Gs.)</th>
+                <th scope="col">Hora de largada</th>
+                <th scope="col"><span class="visually-hidden">Quitar</span></th>
+              </tr>
+            </thead>
+            <tbody id="distance-rows"></tbody>
+          </table>
+          <button type="button" class="button button-small button-ghost" id="add-distance">+ Agregar distancia</button>
+        </fieldset>
+      </section>
+
+      <!-- Step 2 -->
+      <section class="card" aria-labelledby="step-page">
+        <header class="card-header">
+          <span class="step" aria-hidden="true">2</span>
+          <div>
+            <h2 id="step-page">Contenido de la página</h2>
+            <p class="hint">Usá una de las dos opciones.</p>
+          </div>
+        </header>
+
+        <div class="options">
+          <div class="option">
+            <h3>Opción A · Subir la página guardada</h3>
+            <p class="hint">En el navegador, apretá <kbd>Ctrl</kbd>+<kbd>S</kbd> y elegí
+              “Página web, completa”. Incluye los datos para buscadores.</p>
+            <label class="dropzone" for="page-file">
+              <span>Elegí el archivo <code>.html</code></span>
+              <input type="file" id="page-file" accept=".html,.htm,text/html" class="visually-hidden">
+            </label>
+          </div>
+          <div class="option">
+            <h3>Opción B · Pegar el contenido</h3>
+            <p class="hint">Seleccioná desde el título del evento hasta el contacto del
+              organizador, copiá y pegá acá. Se conservan los enlaces y las imágenes.</p>
+            <textarea id="page-paste" rows="6" placeholder="Pegá acá el contenido de la página…"
+              aria-describedby="page-status"></textarea>
+          </div>
+        </div>
+        <p class="capture" id="page-status" role="status">Todavía no hay contenido.</p>
+      </section>
+
+      <!-- Step 3 -->
+      <section class="card" aria-labelledby="step-tickets">
+        <header class="card-header">
+          <span class="step" aria-hidden="true">3</span>
+          <div>
+            <h2 id="step-tickets">Lista de entradas <small>(opcional)</small></h2>
+            <p class="hint">Abrí “Comprar e-ticket” en la página, copiá la lista de entradas y
+              precios, y pegala acá. Sin ella no se revisan los precios por distancia.</p>
+          </div>
+        </header>
+        <textarea id="tickets" rows="4" placeholder="10 km - 1ra Preventa   Gs. 180.000   AGREGAR"></textarea>
+        <p class="capture" id="tickets-status" role="status"></p>
+      </section>
+
+      <div class="run">
+        <p class="form-error" id="form-error" role="alert"></p>
+        <button type="submit" class="button button-primary" id="run">Revisar página</button>
+      </div>
+    </form>
+
+    <section id="report" class="report" aria-labelledby="report-title" hidden tabindex="-1">
+      <div class="report-head">
+        <div>
+          <h2 id="report-title">Reporte</h2>
+          <p class="hint" id="report-meta"></p>
+        </div>
+        <div class="report-actions">
+          <button type="button" class="button button-small button-ghost" id="export-csv">Exportar CSV</button>
+          <button type="button" class="button button-small button-ghost" id="print">Imprimir / PDF</button>
+        </div>
+      </div>
+
+      <div class="summary">
+        <div class="score" id="score" role="img"></div>
+        <div>
+          <p class="status" id="status"></p>
+          <ul class="counts" id="counts"></ul>
+        </div>
+      </div>
+
+      <fieldset class="filters">
+        <legend class="visually-hidden">Mostrar</legend>
+        <label><input type="checkbox" value="error" checked> Errores</label>
+        <label><input type="checkbox" value="warning" checked> Advertencias</label>
+        <label><input type="checkbox" value="info" checked> Notas</label>
+      </fieldset>
+
+      <div id="issues"></div>
+
+      <details class="passed">
+        <summary id="passed-summary">Controles aprobados</summary>
+        <ul id="passed-list"></ul>
+      </details>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p>Poseidon funciona por completo en tu navegador: nada de lo que ingresás o pegás se sube.
+        Solo se conecta para cargar las imágenes de la página y probarlas.</p>
+    </div>
+  </footer>
+</body>
+</html>

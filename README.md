@@ -2,7 +2,7 @@
 
 [![Tests](https://github.com/juanjo2721/poseidon/actions/workflows/test.yml/badge.svg)](https://github.com/juanjo2721/poseidon/actions/workflows/test.yml)
 
-**Live demo:** https://juanjo2721.github.io/poseidon/
+**Live demo:** [English](https://juanjo2721.github.io/poseidon/) · [Español](https://juanjo2721.github.io/poseidon/es/)
 
 Poseidon checks a race event page **before it is published**. You enter the correct event
 details (the *brief*), add the page content, and it lists every problem it finds: wrong
@@ -22,9 +22,9 @@ checklist. Poseidon is part of **Cronos**, a set of tools that digitise race ope
 ## Try it
 
 Click **Try the sample event**. It loads a fictional race with 15 planted mistakes and runs
-the check. On a real published half-marathon page, Poseidon found the same 9 issues I had
-found by hand (the event end time, missing alt text, an unnamed rules link, an empty link and
-inconsistent ticket names), with no false errors.
+the check. Tested on the content of a real published half-marathon page, Poseidon gave 9
+warnings (among them the event end time, missing alt text, an unnamed rules link, an empty
+link and inconsistent ticket names) and no false errors.
 
 ## How to use it
 
@@ -65,6 +65,7 @@ npm test                       # runs the tests (Node 20+)
 | `js/rules.js` | The checks. Each rule is `{ id, category, title, run(ctx) → issues[] }` |
 | `js/report.js` | Score, status and CSV export |
 | `js/app.js` | Form, file upload, paste handling and the report UI |
+| `js/i18n.js` | Picks English or Spanish from the page's `lang` attribute |
 | `js/sample.js` | The fictional demo event |
 
 ### Design decisions
@@ -82,6 +83,9 @@ npm test                       # runs the tests (Node 20+)
   code into Poseidon (XSS).
 - **Only the event content is checked.** If the page has a `<main>` element, the platform's
   menu and footer are ignored.
+- **Two languages, one codebase.** `index.html` (English) and `es/index.html` (Spanish) load
+  the same JavaScript. Each message is written once as `t('English', 'Español')`, so a fix or
+  a new rule reaches both versions.
 - **Everything runs in the browser.** Nothing is uploaded. The only requests are image loads.
 
 ## Checks

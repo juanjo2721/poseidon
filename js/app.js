@@ -3,9 +3,10 @@
 import { parsePage } from './parser.js';
 import { checkImages } from './images.js';
 import { runRules } from './rules.js';
-import { summarize, toCsv } from './report.js';
+import { summarize, toCsv, SEVERITY_LABEL } from './report.js';
 import { parseTickets, formatGs } from './text.js';
 import { SAMPLE_BRIEF, SAMPLE_PAGE, SAMPLE_TICKETS } from './sample.js';
+import { t } from './i18n.js';
 
 const $ = (selector) => document.querySelector(selector);
 const form = $('#check-form');
@@ -57,12 +58,12 @@ function addDistanceRow(distance = {}) {
   // Prefixed names, so "d-startTime" never collides with the event's own "startTime" field.
   const input = (name, attrs) => el('input', { name: `d-${name}`, ...attrs });
   const row = el('tr', {},
-    el('td', {}, input('label', { value: distance.label ?? '', placeholder: '10 km', ariaLabel: 'Name on the page' })),
-    el('td', {}, input('km', { type: 'number', min: '0', step: '0.1', value: distance.km ?? '', ariaLabel: 'Kilometres' })),
-    el('td', {}, input('price', { type: 'number', min: '0', step: '1000', value: distance.price ?? '', ariaLabel: 'Price in guaraníes' })),
-    el('td', {}, input('startTime', { type: 'time', value: distance.startTime ?? '', ariaLabel: 'Start time' })),
+    el('td', {}, input('label', { value: distance.label ?? '', placeholder: '10 km', ariaLabel: t('Name on the page', 'Nombre en la página') })),
+    el('td', {}, input('km', { type: 'number', min: '0', step: '0.1', value: distance.km ?? '', ariaLabel: t('Kilometres', 'Kilómetros') })),
+    el('td', {}, input('price', { type: 'number', min: '0', step: '1000', value: distance.price ?? '', ariaLabel: t('Price in guaraníes', 'Precio en guaraníes') })),
+    el('td', {}, input('startTime', { type: 'time', value: distance.startTime ?? '', ariaLabel: t('Start time', 'Hora de largada') })),
     el('td', {}, el('button', {
-      type: 'button', className: 'button-icon', textContent: '×', ariaLabel: 'Remove this distance',
+      type: 'button', className: 'button-icon', textContent: '×', ariaLabel: t('Remove this distance', 'Quitar esta distancia'),
       onclick: () => { row.remove(); if (!rows.children.length) addDistanceRow(); },
     })),
   );
@@ -110,7 +111,7 @@ $('#brief-file').addEventListener('change', async (event) => {
   try {
     fillBrief(JSON.parse(await file.text()));
   } catch {
-    showFormError('That file is not a valid brief (.json).');
+    showFormError(t('That file is not a valid brief (.json).', 'Ese archivo no es una ficha válida (.json).'));
   }
   event.target.value = '';
 });
@@ -121,7 +122,7 @@ function setPage(html, source, baseUrl) {
   Object.assign(pageInput, { html, source, baseUrl });
   const status = $('#page-status');
   if (!html.trim()) {
-    status.textContent = 'No page content yet.';
+    status.textContent = t('No page content yet.', 'Todavía no hay contenido.');
     status.classList.remove('is-ready');
     return;
   }
@@ -129,7 +130,7 @@ function setPage(html, source, baseUrl) {
   const doc = new DOMParser().parseFromString(html, 'text/html');
   const images = doc.querySelectorAll('img').length;
   const links = doc.querySelectorAll('a[href]').length;
-  status.textContent = `${source}: ${images} image(s) and ${links} link(s) captured.`;
+  status.textContent = t(`${source}: ${images} image(s) and ${links} link(s) captured.`, `${source}: se capturaron ${images} imagen(es) y ${links} enlace(s).`);
   status.classList.add('is-ready');
 }
 
@@ -137,7 +138,7 @@ $('#page-file').addEventListener('change', async (event) => {
   const [file] = event.target.files;
   if (!file) return;
   $('#page-paste').value = '';
-  setPage(await file.text(), `Saved page “${file.name}”`);
+  setPage(await file.text(), t(`Saved page “${file.name}”`, `Página guardada “${file.name}”`));
 });
 
 $('#page-paste').addEventListener('paste', (event) => {
@@ -145,13 +146,13 @@ $('#page-paste').addEventListener('paste', (event) => {
   if (!html) return; // Plain text: let it paste normally; the input handler takes it.
   event.preventDefault();
   $('#page-paste').value = event.clipboardData.getData('text/plain');
-  setPage(html, 'Pasted content');
+  setPage(html, t('Pasted content', 'Contenido pegado'));
 });
 
 $('#page-paste').addEventListener('input', (event) => {
   const text = event.target.value;
   const looksLikeHtml = /^\s*</.test(text);
-  setPage(looksLikeHtml ? text : textToHtml(text), looksLikeHtml ? 'Pasted HTML' : 'Pasted text (no links or images)');
+  setPage(looksLikeHtml ? text : textToHtml(text), looksLikeHtml ? t('Pasted HTML', 'HTML pegado') : t('Pasted text (no links or images)', 'Texto pegado (sin enlaces ni imágenes)'));
 });
 
 /* --------------------------------------------------------------- Step 3 */
@@ -159,8 +160,8 @@ $('#page-paste').addEventListener('input', (event) => {
 $('#tickets').addEventListener('input', (event) => {
   const tickets = parseTickets(event.target.value);
   $('#tickets-status').textContent = tickets.length
-    ? `Read ${tickets.length} ticket(s): ${tickets.map((t) => `${t.name} (${formatGs(t.price)})`).join(' · ')}`
-    : event.target.value.trim() ? 'No prices found yet. Each ticket needs a price like “Gs. 150.000”.' : '';
+    ? `${t('Tickets read', 'Entradas leídas')}: ${tickets.length} · ${tickets.map((x) => `${x.name} (${formatGs(x.price)})`).join(' · ')}`
+    : event.target.value.trim() ? t('No prices found yet. Each ticket needs a price like “Gs. 150.000”.', 'Todavía no se encontraron precios. Cada entrada necesita uno, como “Gs. 150.000”.') : '';
 });
 
 /* ------------------------------------------------------------- Running */
@@ -173,9 +174,9 @@ function validate(brief) {
   for (const input of form.querySelectorAll('[required]')) {
     input.setAttribute('aria-invalid', String(!input.value.trim()));
   }
-  if (!pageInput.html.trim()) return 'Add the page content in step 2.';
-  if (!brief.name || !brief.date || !brief.startTime || !brief.venue) return 'Fill in the required fields of the brief (marked *).';
-  if (!brief.distances.length) return 'Add at least one distance to the brief.';
+  if (!pageInput.html.trim()) return t('Add the page content in step 2.', 'Agregá el contenido de la página en el paso 2.');
+  if (!brief.name || !brief.date || !brief.startTime || !brief.venue) return t('Fill in the required fields of the brief (marked *).', 'Completá los campos obligatorios de la ficha (marcados con *).');
+  if (!brief.distances.length) return t('Add at least one distance to the brief.', 'Agregá al menos una distancia a la ficha.');
   return '';
 }
 
@@ -188,7 +189,7 @@ form.addEventListener('submit', async (event) => {
 
   const button = $('#run');
   button.disabled = true;
-  button.textContent = 'Checking images…';
+  button.textContent = t('Checking images…', 'Revisando imágenes…');
   try {
     const page = parsePage(pageInput.html, { baseUrl: pageInput.baseUrl });
     await checkImages(page.images);
@@ -197,21 +198,20 @@ form.addEventListener('submit', async (event) => {
     lastBrief = brief;
     renderReport(lastResults, brief, page);
   } catch (err) {
-    showFormError(`Something went wrong while reading the page: ${err.message}`);
+    showFormError(t(`Something went wrong while reading the page: ${err.message}`, `Hubo un problema al leer la página: ${err.message}`));
   } finally {
     button.disabled = false;
-    button.textContent = 'Run check';
+    button.textContent = t('Run check', 'Revisar página');
   }
 });
 
 /* ------------------------------------------------------------- Report */
 
-const SEVERITY_LABEL = { error: 'Error', warning: 'Warning', info: 'Note' };
 const SEVERITY_ORDER = { error: 0, warning: 1, info: 2 };
 
 function renderIssue(issue) {
   const details = el('dl');
-  for (const [label, value] of [['Expected', issue.expected], ['Found', issue.found], ['How to fix', issue.fix]]) {
+  for (const [label, value] of [[t('Expected', 'Esperado'), issue.expected], [t('Found', 'Encontrado'), issue.found], [t('How to fix', 'Cómo corregirlo'), issue.fix]]) {
     if (value) details.append(el('dt', { textContent: label }), el('dd', { textContent: value }));
   }
   const item = el('li', { className: `issue issue-${issue.severity}` },
@@ -231,21 +231,21 @@ function renderReport(results, brief, page) {
   score.dataset.score = summary.score;
   score.style.setProperty('--value', summary.score);
   score.style.setProperty('--color', `var(--${summary.errors ? 'error' : summary.warnings ? 'warning' : 'ok'})`);
-  score.setAttribute('aria-label', `Quality score: ${summary.score} out of 100`);
+  score.setAttribute('aria-label', t(`Quality score: ${summary.score} out of 100`, `Puntaje de calidad: ${summary.score} de 100`));
 
   const status = $('#status');
   status.textContent = summary.status.label;
   status.className = `status status-${summary.status.key}`;
 
   $('#counts').replaceChildren(
-    el('li', { textContent: `${summary.errors} error(s)` }),
-    el('li', { textContent: `${summary.warnings} warning(s)` }),
-    el('li', { textContent: `${summary.infos} note(s)` }),
-    el('li', { textContent: `${summary.passed} of ${summary.total} checks passed` }),
+    el('li', { textContent: t(`${summary.errors} error(s)`, `${summary.errors} error(es)`) }),
+    el('li', { textContent: t(`${summary.warnings} warning(s)`, `${summary.warnings} advertencia(s)`) }),
+    el('li', { textContent: t(`${summary.infos} note(s)`, `${summary.infos} nota(s)`) }),
+    el('li', { textContent: t(`${summary.passed} of ${summary.total} checks passed`, `${summary.passed} de ${summary.total} controles aprobados`) }),
   );
 
-  const scope = page.scope === 'main' ? 'main content only' : 'all pasted content';
-  $('#report-meta').textContent = `${brief.name} · checked ${new Date().toLocaleString('en-GB')} · ${pageInput.source} (${scope})`;
+  const scope = page.scope === 'main' ? t('main content only', 'solo el contenido principal') : t('all pasted content', 'todo el contenido');
+  $('#report-meta').textContent = `${brief.name} · ${t('checked', 'revisada')} ${new Date().toLocaleString(t('en-GB', 'es-PY'))} · ${pageInput.source} (${scope})`;
 
   const byCategory = new Map();
   for (const issue of summary.issues) {
@@ -255,7 +255,7 @@ function renderReport(results, brief, page) {
   const container = $('#issues');
   container.replaceChildren();
   if (!summary.issues.length) {
-    container.append(el('p', { className: 'empty', textContent: 'No problems found. The page is ready to publish.' }));
+    container.append(el('p', { className: 'empty', textContent: t('No problems found. The page is ready to publish.', 'No se encontraron problemas. La página está lista para publicar.') }));
   }
   for (const [category, issues] of byCategory) {
     issues.sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity]);
@@ -265,7 +265,7 @@ function renderReport(results, brief, page) {
   }
 
   const passed = results.filter((r) => !r.issues.some((i) => i.severity !== 'info'));
-  $('#passed-summary').textContent = `Passed checks (${passed.length})`;
+  $('#passed-summary').textContent = t(`Passed checks (${passed.length})`, `Controles aprobados (${passed.length})`);
   $('#passed-list').replaceChildren(...passed.map((r) => el('li', { textContent: r.title })));
 
   applyFilters();
@@ -300,8 +300,8 @@ $('#load-sample').addEventListener('click', () => {
   $('#page-paste').value = '';
   $('#tickets').value = SAMPLE_TICKETS;
   $('#tickets').dispatchEvent(new Event('input'));
-  // The sample's images live next to this app, so relative paths resolve from here.
-  setPage(SAMPLE_PAGE, 'Sample page', new URL('./', location.href).href);
+  // The sample's images live in the project root, for both /index.html and /es/index.html.
+  setPage(SAMPLE_PAGE, t('Sample page', 'Página de ejemplo'), new URL('../', import.meta.url).href);
   showFormError('');
   form.requestSubmit();
 });
