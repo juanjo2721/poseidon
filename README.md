@@ -54,7 +54,7 @@ npm test                       # runs the tests (Node 20+)
 ```
  brief (form) ─┐
  page HTML ────┼─► parser.js ─► page object ─► rules.js ─► results ─► report.js ─► score, CSV
- tickets ──────┘   (DOMParser)   + images.js    (23 checks)                └► app.js renders the report
+ tickets ──────┘   (DOMParser)   + images.js    (24 checks)                └► app.js renders the report
 ```
 
 | File | Role |
@@ -94,16 +94,21 @@ npm test                       # runs the tests (Node 20+)
 |---|---|---|---|
 | Event brief | Required field or price missing, event in the past, registration closes after the event | Duplicate distance | |
 | Required content | Event name or venue missing | No contact, no rules (reglamento) link | |
-| Dates & times | Event date or start time missing, impossible date, wrong weekday, distance start time differs | Event ends too early for its longest distance (7 min/km), registration close or kit pickup date missing | |
-| Distances & prices | Distance missing from the page, no ticket for a distance, ticket price differs, “Desde” price is not the lowest | Extra distance or unknown price on the page | No ticket list given |
+| Dates & times | Event date or start time missing, impossible date, wrong weekday, distance start time differs | Event ends too early for its longest distance (7 min/km), registration close or kit pickup date missing | Start time not found next to a distance |
+| Distances & prices | Distance missing from the page, no ticket for a distance, ticket price differs, “Desde” price is not the lowest | Extra distance or unknown price on the page | |
 | Consistency | | Mixed capitalization in ticket names | Mixed formats (`21 km` / `21km`, `Gs.` / `Gs`) |
-| Structured data | Date, time or prices in schema.org differ from the brief | Name, end time, venue or ticket count differ | No schema.org data |
+| Structured data | Date, time or prices in schema.org differ from the brief | Name, end time, venue or ticket count differ | |
 | Images | Image does not load | No alt text, slow to load | Image could not be tested |
 | Links | Empty or `#` link, malformed URL, invalid email, private/admin URL | `http://`, no accessible name, vague text (“clic aquí”) | Google Drive link: check sharing |
 | Text | Placeholder text (Lorem ipsum, TBD, XXX) | “Por confirmar”, repeated words, common missing accents | |
 
 **Score:** 100 − 10 per error − 3 per warning (notes don't count).
-**Status:** any error → *Not ready*; only warnings → *Needs review*; none → *Ready to publish*.
+**Status:** any error → *Not ready*; only warnings → *Needs review*; none → *Ready to publish*,
+unless some checks could not be done, which the status says.
+
+**Not checked is not passed.** When a check lacks the data it needs (no ticket list, no kit
+pickup date in the brief…), the report lists it under *Checks not done* with the reason.
+Early versions counted those as passed; testing with a real saved page exposed it.
 
 ## Limitations
 

@@ -6,6 +6,7 @@ export const PENALTY = { error: 10, warning: 3, info: 0 };
 
 export const STATUS = {
   READY: { key: 'ready', label: t('Ready to publish', 'Lista para publicar') },
+  PARTIAL: { key: 'partial', label: t('No problems found, but some checks were not done', 'Sin problemas, pero con controles sin hacer') },
   REVIEW: { key: 'review', label: t('Needs review', 'Para revisar') },
   BLOCKED: { key: 'blocked', label: t('Not ready', 'No publicar todavía') },
 };
@@ -17,11 +18,12 @@ export function summarize(results) {
   const warnings = count('warning');
   const infos = count('info');
   const score = Math.max(0, 100 - errors * PENALTY.error - warnings * PENALTY.warning);
+  const passed = results.filter((r) => r.status === 'passed').length;
+  const skipped = results.filter((r) => r.status === 'not-run').length;
   // One error is enough to block: a page with the wrong date should never go out,
   // even if everything else is perfect and the score looks high.
-  const status = errors ? STATUS.BLOCKED : warnings ? STATUS.REVIEW : STATUS.READY;
-  const passed = results.filter((r) => !r.issues.some((i) => i.severity !== 'info')).length;
-  return { issues, errors, warnings, infos, score, status, passed, total: results.length };
+  const status = errors ? STATUS.BLOCKED : warnings ? STATUS.REVIEW : skipped ? STATUS.PARTIAL : STATUS.READY;
+  return { issues, errors, warnings, infos, score, status, passed, skipped, total: results.length };
 }
 
 // Excel in Spanish expects semicolons between columns; in English, commas.
@@ -47,6 +49,8 @@ export function toCsv(results, { eventName = '', checkedAt = '' } = {}) {
     [],
     t(['Severity', 'Category', 'Check', 'Problem', 'Expected', 'Found', 'How to fix'], ['Gravedad', 'Categoría', 'Control', 'Problema', 'Esperado', 'Encontrado', 'Cómo corregirlo']),
     ...results.flatMap((r) => r.issues.map((i) => [SEVERITY_LABEL[i.severity], i.category, r.title, i.message, i.expected, i.found, i.fix])),
+    ...results.filter((r) => r.status === 'not-run')
+      .map((r) => [t('Not checked', 'No realizado'), r.category, r.title, r.reason, '', '', '']),
   ];
   return `\uFEFF${rows.map((row) => row.map(csvCell).join(SEPARATOR)).join('\r\n')}\r\n`;
 }

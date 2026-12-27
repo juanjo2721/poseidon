@@ -121,7 +121,8 @@
           <div class="option">
             <h3>Opción A · Subir la página guardada</h3>
             <p class="hint">En el navegador, apretá <kbd>Ctrl</kbd>+<kbd>S</kbd> y elegí
-              “Página web, completa”. Incluye los datos para buscadores.</p>
+              “Página web, completa”. Incluye los datos para buscadores.
+              Se guardan un archivo y una carpeta: <strong>subí solo el archivo</strong>.</p>
             <label class="dropzone" for="page-file">
               <span>Elegí el archivo <code>.html</code></span>
               <input type="file" id="page-file" accept=".html,.htm,text/html" class="visually-hidden">
@@ -186,6 +187,12 @@
       </fieldset>
 
       <div id="issues"></div>
+
+      <section id="not-run" class="not-run" aria-labelledby="not-run-title" hidden>
+        <h3 id="not-run-title">Controles no realizados</h3>
+        <p class="hint">No se pudieron verificar, así que no cuentan como aprobados.</p>
+        <ul id="not-run-list"></ul>
+      </section>
 
       <details class="passed">
         <summary id="passed-summary">Controles aprobados</summary>

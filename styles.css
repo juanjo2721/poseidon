@@ -138,7 +138,7 @@ input[aria-invalid="true"] { border-color: var(--error); background: var(--error
 }
 .status { font-size: 1.3rem; font-weight: 700; margin-bottom: 0.4rem; }
 .status-ready { color: var(--ok); }
-.status-review { color: var(--warning); }
+.status-review, .status-partial { color: var(--warning); }
 .status-blocked { color: var(--error); }
 .counts { list-style: none; padding: 0; margin: 0; display: flex; gap: 1rem; flex-wrap: wrap; font-size: 0.95rem; }
 
@@ -162,6 +162,12 @@ input[aria-invalid="true"] { border-color: var(--error); background: var(--error
 .issue dt { color: var(--ink-soft); }
 .issue dd { margin: 0; overflow-wrap: anywhere; }
 .empty { color: var(--ok); font-weight: 600; padding: 1rem; background: var(--ok-tint); border-radius: 6px; }
+
+.not-run { margin-top: 1.5rem; padding: 0.9rem 1rem; border: 1px dashed #8a9bab; border-radius: 6px; font-size: 0.9rem; }
+.not-run[hidden] { display: none; }
+.not-run h3 { font-size: 1rem; }
+.not-run ul { margin: 0.6rem 0 0; padding-left: 1.2rem; display: grid; gap: 0.4rem; }
+.not-run strong { display: block; }
 
 .passed { margin-top: 1.5rem; font-size: 0.9rem; }
 .passed summary { cursor: pointer; font-weight: 600; color: var(--ok); }
@@ -189,6 +195,10 @@ input[aria-invalid="true"] { border-color: var(--error); background: var(--error
   :root { background: #fff; }
   .site-header, .intro, #check-form, .report-actions, .filters, .site-footer, .skip-link { display: none !important; }
   .report { border: 0; box-shadow: none; padding: 0; }
-  .issue { break-inside: avoid; }
+  .issue, .summary, .not-run li, .passed li { break-inside: avoid; }
+  /* Keep each heading on the same sheet as its first item. Grid blocks this, so use margins. */
+  .category h3, .not-run h3, .not-run .hint { break-after: avoid; }
+  .issue-list { display: block; }
+  .issue + .issue { margin-top: 0.5rem; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }

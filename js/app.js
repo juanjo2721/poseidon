@@ -242,6 +242,7 @@ function renderReport(results, brief, page) {
     el('li', { textContent: t(`${summary.warnings} warning(s)`, `${summary.warnings} advertencia(s)`) }),
     el('li', { textContent: t(`${summary.infos} note(s)`, `${summary.infos} nota(s)`) }),
     el('li', { textContent: t(`${summary.passed} of ${summary.total} checks passed`, `${summary.passed} de ${summary.total} controles aprobados`) }),
+    summary.skipped ? el('li', { textContent: t(`${summary.skipped} not checked`, `${summary.skipped} sin hacer`) }) : '',
   );
 
   const scope = page.scope === 'main' ? t('main content only', 'solo el contenido principal') : t('all pasted content', 'todo el contenido');
@@ -255,7 +256,9 @@ function renderReport(results, brief, page) {
   const container = $('#issues');
   container.replaceChildren();
   if (!summary.issues.length) {
-    container.append(el('p', { className: 'empty', textContent: t('No problems found. The page is ready to publish.', 'No se encontraron problemas. La página está lista para publicar.') }));
+    container.append(el('p', { className: 'empty', textContent: summary.skipped
+      ? t('No problems found in the checks that were done. See below what is left.', 'No se encontraron problemas en los controles realizados. Abajo está lo que falta.')
+      : t('No problems found. The page is ready to publish.', 'No se encontraron problemas. La página está lista para publicar.') }));
   }
   for (const [category, issues] of byCategory) {
     issues.sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity]);
@@ -264,7 +267,13 @@ function renderReport(results, brief, page) {
       el('ul', { className: 'issue-list' }, ...issues.map(renderIssue))));
   }
 
-  const passed = results.filter((r) => !r.issues.some((i) => i.severity !== 'info'));
+  const notRun = results.filter((r) => r.status === 'not-run');
+  $('#not-run').hidden = !notRun.length;
+  $('#not-run-title').textContent = t(`Checks not done (${notRun.length})`, `Controles no realizados (${notRun.length})`);
+  $('#not-run-list').replaceChildren(...notRun.map((r) => el('li', {},
+    el('strong', { textContent: r.title }), el('span', { textContent: r.reason }))));
+
+  const passed = results.filter((r) => r.status === 'passed');
   $('#passed-summary').textContent = t(`Passed checks (${passed.length})`, `Controles aprobados (${passed.length})`);
   $('#passed-list').replaceChildren(...passed.map((r) => el('li', { textContent: r.title })));
 

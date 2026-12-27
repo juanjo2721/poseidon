@@ -60,7 +60,8 @@ test('a correct page has no errors or warnings', () => {
   const problems = summary.issues.filter((i) => i.severity !== 'info');
   assert.deepEqual(problems, []);
   assert.equal(summary.score, 100);
-  assert.equal(summary.status.key, 'ready');
+  // No schema.org data and no optional dates: nothing wrong, but not everything was checked.
+  assert.equal(summary.status.key, 'partial');
 });
 
 test('every rule has a unique id, a category and a title', () => {
@@ -180,10 +181,37 @@ test('brief rules catch impossible schedules', () => {
   assert.equal(issues.length, 2);
 });
 
+test('it is ready to publish only when every check was done', () => {
+  const b = { ...brief(), registrationClose: '2027-05-01', kitPickup: '2027-05-07' };
+  const text = `${TEXT}\nCierre: 1 de mayo\nKits: viernes 7 de mayo`;
+  const jsonLd = { name: b.name, startDate: '2027-05-09T06:30:00' };
+  const summary = summarize(runRules(ctx({ brief: b, page: page({ text, jsonLd }) })));
+  assert.equal(summary.skipped, 0);
+  assert.equal(summary.passed, summary.total);
+  assert.equal(summary.status.key, 'ready');
+});
+
+test('checks without the data they need are not counted as passed', () => {
+  const results = runRules(ctx({ tickets: [] }));
+  const notRun = results.filter((r) => r.status === 'not-run');
+  assert.deepEqual(notRun.map((r) => r.id), [
+    'page-registration-close', 'page-kit-pickup', 'ticket-prices', 'ticket-capitalization', 'structured-data',
+  ]);
+  assert.ok(notRun.every((r) => r.reason && !r.issues.length));
+  assert.equal(summarize(results).passed, results.length - notRun.length);
+  assert.match(toCsv(results), /Not checked,Distances & prices/);
+});
+
+test('a check with a note is not listed as passed', () => {
+  const results = runRules(ctx({ page: page({ text: `${TEXT}\nCircuito de 21km` }) }));
+  assert.equal(results.find((r) => r.id === 'format-consistency').status, 'issues');
+});
+
 test('a rule that crashes is reported, not fatal', () => {
   const broken = { id: 'broken', category: 'Test', title: 'Broken', run: () => { throw new Error('boom'); } };
   const [result] = runRules(ctx(), [broken]);
-  assert.match(result.issues[0].message, /boom/);
+  assert.equal(result.status, 'not-run');
+  assert.match(result.reason, /boom/);
 });
 
 test('score, status and CSV', () => {

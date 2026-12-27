@@ -8,10 +8,13 @@
 //   tickets: [{ name, price, km }]  (may be empty),
 //   today:   "YYYY-MM-DD",
 // }
+//
+// An empty list means "checked, and it is fine". When a rule lacks the data it needs, it
+// returns notRun('reason') instead, so "not checked" is never shown as "passed".
 
 import {
   findDates, findTimes, findPrices, findDistances, normalize, sameKm,
-  timeToMinutes, minutesToTime, formatGs, isValidDate, weekdayOf, WEEKDAYS,
+  timeToMinutes, minutesToTime, formatGs, weekdayOf, WEEKDAYS,
 } from './text.js';
 import { t } from './i18n.js';
 
@@ -29,6 +32,9 @@ function issue(severity, message, { expected = '', found = '', fix = '' } = {}) 
 const error = (message, details) => issue(SEVERITY.ERROR, message, details);
 const warning = (message, details) => issue(SEVERITY.WARNING, message, details);
 const info = (message, details) => issue(SEVERITY.INFO, message, details);
+
+/** Result of a rule that could not do its job. */
+const notRun = (reason) => ({ notRun: reason });
 
 const eventYear = (brief) => Number(String(brief.date ?? '').slice(0, 4)) || null;
 
@@ -116,6 +122,9 @@ const scheduleOrder = {
     const issues = [];
     const start = timeToMinutes(brief.startTime);
     const end = timeToMinutes(brief.endTime);
+    if (end === null && !brief.distances.some((d) => d.startTime)) {
+      return notRun(t('The brief has no end time and no start time per distance.', 'La ficha no tiene hora de fin ni hora de largada por distancia.'));
+    }
     if (start !== null && end !== null && end <= start) {
       issues.push(error(t('The event ends before it starts.', 'El evento termina antes de empezar.'), { found: `${brief.startTime} – ${brief.endTime}` }));
     }
@@ -141,9 +150,10 @@ const endTimePlausible = {
     const endTime = brief.endTime || timeFromDateTime(page.jsonLd?.endDate);
     const end = timeToMinutes(endTime);
     const longest = [...brief.distances].filter((d) => d.km > 0).sort((a, b) => b.km - a.km)[0];
-    if (end === null || !longest) return [];
-    const start = timeToMinutes(longest.startTime || brief.startTime);
-    if (start === null) return [];
+    const start = timeToMinutes(longest?.startTime || brief.startTime);
+    if (end === null || start === null || !longest) {
+      return notRun(t('The end time, start time or distances are missing.', 'Falta la hora de fin, la hora de inicio o las distancias.'));
+    }
     const needed = Math.round(longest.km * SLOW_PACE_MIN_PER_KM);
     if (end - start >= needed) return [];
     return [warning(t(`The event ends at ${endTime}, ${end - start} minutes after the ${longest.km} km start.`, `El evento termina a las ${endTime}, ${end - start} minutos después de la largada de ${longest.km} km.`), {
@@ -238,7 +248,9 @@ const pageDateValidity = {
   run({ brief, page }) {
     const issues = [];
     const seen = new Set();
-    for (const date of findDates(page.text, eventYear(brief))) {
+    const dates = findDates(page.text, eventYear(brief));
+    if (!dates.length) return notRun(t('No dates were found on the page.', 'No se encontraron fechas en la página.'));
+    for (const date of dates) {
       if (seen.has(date.raw)) continue;
       seen.add(date.raw);
       if (!date.valid) {
@@ -256,27 +268,35 @@ const pageDateValidity = {
   },
 };
 
-const pageKeyDates = {
-  id: 'page-key-dates',
-  category: t('Dates & times', 'Fechas y horarios'),
-  title: t('Registration close and kit pickup dates are on the page', 'El cierre de inscripciones y el retiro de kits están en la página'),
-  run({ brief, page }) {
-    const issues = [];
-    const dates = findDates(page.text, eventYear(brief));
-    const checks = [
-      ['registrationClose', t('registration close date', 'fecha de cierre de inscripciones')],
-      ['kitPickup', t('kit pickup date', 'fecha de retiro de kits')],
-    ];
-    for (const [key, label] of checks) {
-      if (!brief[key] || !isValidDate(...brief[key].split('-').map(Number))) continue;
-      const [y, m, d] = brief[key].split('-').map(Number);
-      if (!dates.some((x) => x.day === d && x.month === m && x.year === y)) {
-        issues.push(warning(t(`The ${label} is not on the page.`, `La ${label} no está en la página.`), { expected: brief[key], fix: t(`Mention the ${label}.`, `Mencioná la ${label}.`) }));
+/** Same check for two optional dates of the brief, reported separately. */
+function keyDateRule(id, key, title, label) {
+  return {
+    id,
+    category: t('Dates & times', 'Fechas y horarios'),
+    title,
+    run({ brief, page }) {
+      if (!brief[key]) {
+        return notRun(t(`The brief has no ${label}. Add it in step 1.`, `La ficha no tiene ${label}. Agregala en el paso 1.`));
       }
-    }
-    return issues;
-  },
-};
+      const [y, m, d] = brief[key].split('-').map(Number);
+      const dates = findDates(page.text, eventYear(brief));
+      if (dates.some((x) => x.day === d && x.month === m && x.year === y)) return [];
+      return [warning(t(`The ${label} is not on the page.`, `La ${label} no está en la página.`), { expected: brief[key], fix: t(`Mention the ${label}.`, `Mencioná la ${label}.`) })];
+    },
+  };
+}
+
+const pageRegistrationClose = keyDateRule(
+  'page-registration-close', 'registrationClose',
+  t('The page shows when registration closes', 'La página muestra el cierre de inscripciones'),
+  t('registration close date', 'fecha de cierre de inscripciones'),
+);
+
+const pageKitPickup = keyDateRule(
+  'page-kit-pickup', 'kitPickup',
+  t('The page shows the kit pickup date', 'La página muestra la fecha de retiro de kits'),
+  t('kit pickup date', 'fecha de retiro de kits'),
+);
 
 const pageStartTime = {
   id: 'page-start-time',
@@ -297,10 +317,16 @@ const pageDistanceTimes = {
   run({ brief, page }) {
     const issues = [];
     const lines = page.text.split('\n');
-    for (const d of brief.distances) {
-      if (!d.startTime || !(d.km > 0)) continue;
+    const timed = brief.distances.filter((d) => d.startTime && d.km > 0);
+    if (!timed.length) {
+      return notRun(t('The brief has no start time per distance.', 'La ficha no tiene la hora de largada de cada distancia.'));
+    }
+    for (const d of timed) {
       const line = lines.find((l) => findTimes(l).length && findDistances(l).some((x) => sameKm(x.km, d.km)));
-      if (!line) continue;
+      if (!line) {
+        issues.push(info(t(`The page has no start time next to ${d.km} km, so it was not compared.`, `La página no tiene una hora junto a ${d.km} km, así que no se comparó.`), { expected: d.startTime }));
+        continue;
+      }
       const times = findTimes(line);
       if (!times.includes(d.startTime)) {
         issues.push(error(t(`The ${d.km} km start time on the page is different from the brief.`, `La hora de largada de ${d.km} km en la página es distinta a la de la ficha.`), {
@@ -340,9 +366,7 @@ const ticketPrices = {
   title: t('Every distance has a ticket with the right price', 'Cada distancia tiene una entrada con el precio correcto'),
   run({ brief, tickets }) {
     if (!tickets.length) {
-      return [info(t('No ticket list was provided, so prices per distance were not checked.', 'No se cargó la lista de entradas, así que no se revisaron los precios por distancia.'), {
-        fix: t('Paste the list from the "Comprar e-ticket" window in step 3.', 'Pegá la lista de la ventana "Comprar e-ticket" en el paso 3.'),
-      })];
+      return notRun(t('No ticket list was provided. Paste it from the "Comprar e-ticket" window in step 3.', 'No se cargó la lista de entradas. Pegala desde la ventana "Comprar e-ticket" en el paso 3.'));
     }
     const issues = [];
     for (const d of brief.distances) {
@@ -378,7 +402,9 @@ const fromPrice = {
   run(ctx) {
     const match = ctx.page.text.match(/desde\s*\n?\s*((?:Gs\.?|₲)\s?[\d.]+)/i);
     const prices = knownPrices(ctx);
-    if (!match || !prices.length) return [];
+    if (!match || !prices.length) {
+      return notRun(t('The page has no "Desde" price, or there are no prices to compare it with.', 'La página no tiene un precio "Desde", o no hay precios para compararlo.'));
+    }
     const shown = findPrices(match[1])[0]?.value;
     const lowest = Math.min(...prices);
     if (shown === lowest) return [];
@@ -392,9 +418,12 @@ const unknownPrices = {
   title: t('Every price on the page is a known price', 'Todos los precios de la página son conocidos'),
   run(ctx) {
     const known = knownPrices(ctx);
-    if (!known.length) return [];
+    const onPage = findPrices(ctx.page.text);
+    if (!known.length || !onPage.length) {
+      return notRun(t('There are no prices to compare.', 'No hay precios para comparar.'));
+    }
     const seen = new Set();
-    return findPrices(ctx.page.text)
+    return onPage
       .filter((p) => !known.includes(p.value) && !seen.has(p.value) && seen.add(p.value))
       .map((p) => warning(t(`The page shows ${formatGs(p.value)}, which is not a price in the brief or tickets.`, `La página muestra ${formatGs(p.value)}, que no figura en la ficha ni en las entradas.`), {
         found: excerpt(ctx.page.text, p.index), fix: t('Check whether it is an old price.', 'Fijate si es un precio viejo.'),
@@ -432,6 +461,9 @@ const ticketCapitalization = {
   category: t('Consistency', 'Consistencia'),
   title: t('Ticket names use the same capitalization', 'Los nombres de las entradas usan las mismas mayúsculas'),
   run({ tickets }) {
+    if (tickets.length < 2) {
+      return notRun(t('It needs a list of at least two tickets (step 3).', 'Necesita una lista de al menos dos entradas (paso 3).'));
+    }
     const variants = new Map();
     for (const ticket of tickets) {
       for (const word of ticket.name.match(/\p{L}{3,}/gu) ?? []) {
@@ -459,9 +491,7 @@ const structuredData = {
     const { brief, page, tickets } = ctx;
     const ld = page.jsonLd;
     if (!ld) {
-      return [info(t('No schema.org Event data found. This is expected for pasted content.', 'No se encontraron datos schema.org del evento. Es normal si pegaste el contenido.'), {
-        fix: t('Upload the saved page (step 2) to include it in the check.', 'Subí la página guardada (paso 2) para incluirlos en la revisión.'),
-      })];
+      return notRun(t('No schema.org Event data found. This is expected for pasted content: upload the saved page (step 2) to include it.', 'No se encontraron datos schema.org del evento. Es normal si pegaste el contenido: subí la página guardada (paso 2) para incluirlos.'));
     }
     const issues = [];
     if (brief.name && normalize(ld.name) !== normalize(brief.name)) {
@@ -546,6 +576,7 @@ const links = {
   category: t('Links', 'Enlaces'),
   title: t('Links are complete, safe and descriptive', 'Los enlaces son completos, seguros y descriptivos'),
   run({ page }) {
+    if (!page.links.length) return notRun(t('The page has no links.', 'La página no tiene enlaces.'));
     const issues = [];
     for (const link of page.links) {
       const href = (link.href ?? '').trim();
@@ -627,24 +658,30 @@ const textQuality = {
 export const RULES = [
   briefRequired, briefDates, scheduleOrder, endTimePlausible,
   pageName, pageVenue, pageContact, pageRulesDocument,
-  pageEventDate, pageDateValidity, pageKeyDates, pageStartTime, pageDistanceTimes,
+  pageEventDate, pageDateValidity, pageRegistrationClose, pageKitPickup, pageStartTime, pageDistanceTimes,
   pageDistances, ticketPrices, fromPrice, unknownPrices,
   formatConsistency, ticketCapitalization,
   structuredData, images, links, textQuality,
 ];
 
-/** Run every rule. A rule that crashes is reported instead of stopping the whole check. */
+/**
+ * Run every rule. Each result is "passed" (nothing to report), "issues" or "not-run"
+ * (with a reason). A rule that crashes counts as not run and doesn't stop the others.
+ */
 export function runRules(ctx, rules = RULES) {
   const results = [];
   for (const rule of rules) {
-    let issues;
+    let outcome;
     try {
-      issues = rule.run(ctx);
+      outcome = rule.run(ctx);
     } catch (err) {
-      issues = [info(t(`This check could not run: ${err.message}`, `No se pudo hacer este control: ${err.message}`))];
+      outcome = notRun(t(`Unexpected error: ${err.message}`, `Error inesperado: ${err.message}`));
     }
+    const issues = outcome.notRun ? [] : outcome;
     results.push({
       id: rule.id, category: rule.category, title: rule.title,
+      status: outcome.notRun ? 'not-run' : issues.length ? 'issues' : 'passed',
+      reason: outcome.notRun ?? '',
       issues: issues.map((i) => ({ ...i, rule: rule.id, category: rule.category })),
     });
   }
