@@ -15,7 +15,7 @@ checklist. Poseidon is part of **Cronos**, a set of tools that digitise race ope
 
 | Tool | What it does | Stack |
 |---|---|---|
-| [Zeus](https://github.com/juanjo2721/Zeus_compilacion_Windows--3-) | Bib and timing-chip inventory | Python, CustomTkinter, SQLite |
+| [Zeus](https://github.com/juanjo2721/zeus) | Bib and timing-chip inventory | Python, CustomTkinter, SQLite |
 | Hades | Web app | Google Apps Script |
 | **Poseidon** | Event page quality checker | HTML, CSS, JavaScript |
 
